@@ -31,10 +31,7 @@ public:
     void updateBatteryVoltage(float volts);
     void updateAssistLevel(uint8_t level);
 
-    // Barometric pressure from the on-board DPS310, and the grade derived from it
-    // against wheel speed.
-    void updateBaro(float pressureHpa, float temperatureC, float altitudeM);
-    void updateSlopePercent(float percent);
+    void updateBaro(float altitudeM);
 
     // Grade computed by bbs-fw and reported back over the serial link, in
     // permille (1000 x dh/ds). Absent until a frame arrives.
@@ -48,11 +45,7 @@ public:
     // grade. slopeValid false leaves the previous grade alone.
     void updateSnapshot(uint8_t targetCurrentPercent, uint8_t targetSpeedPercent,
                         uint16_t cadenceRpmX10, int16_t slopePermille, bool slopeValid);
-    float getCachedPressureHpa() const;
-    float getCachedBaroTempC() const;
     float getCachedBaroAltitudeM() const;
-    float getCachedSlopePercent() const;
-    float getCachedSlopeMultiplier() const;
     bool  hasBaro() const;
     void updateOperationMode(uint8_t mode);
     void updateLights(bool on);
@@ -79,7 +72,6 @@ public:
     uint8_t getCachedStatusCode() const;
     uint8_t getCachedBatteryPercent() const;
     uint16_t getCachedSpeedRpm() const;
-    float    getCachedSpeedKph() const;
     float getCachedCurrentAmps() const;
     float getCachedVoltage() const;
     uint8_t getCachedAssistLevel() const;
@@ -114,11 +106,7 @@ private:
     float _wheelSizeInch;
     float _lastGoodSpeedKph;
 
-    float    _baroPressureHpa;
-    float    _baroTempC;
     float    _baroAltitudeM;
-    float    _slopePercent;
-    float    _slopeMultiplier;
 
     int16_t  _bikeSlopePermille;
     uint32_t _lastBikeSlopeMs;

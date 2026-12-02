@@ -164,34 +164,11 @@
 #define BLE_AUTH_MAX_ATTEMPTS   5
 #define BLE_AUTH_LOCKOUT_MS     30000
 
-// =============================================================================
-// DPS310 BAROMETRIC PRESSURE (I2C)
-// =============================================================================
-// The slope is dh/ds. Measuring it on the bike rather than in the phone means
-// the same air the wheels are in, and a reading that outlives the handset.
-//
-// Pins: 13/14. They were the MPU-6050's I2C pair before that driver was removed,
-// so this is a bus that is already known to work on this board, and both pins are
-// clear of the SPI flash (6..11), the strapping pins (0/3/45/46) and the Bafang
-// UARTs (15..18). The LCD's pins 8..12 are free now too, but there is no reason
-// to prefer them.
-#ifndef DPS310_ENABLED
-#define DPS310_ENABLED      1
-#endif
-
 #ifndef DPS310_SDA_PIN
 #define DPS310_SDA_PIN      13
 #endif
 #ifndef DPS310_SCL_PIN
 #define DPS310_SCL_PIN      14
-#endif
-#ifndef DPS310_I2C_HZ
-// 100 kHz, not 400. The DPS310 breakout's pull-ups are 10k, and with a few tens
-// of centimetres of wire the rise time is ~2 us -- seven times the 300 ns budget
-// at 400 kHz, so the part never sees valid clocks and the bus scans as empty
-// while everything still measures fine with a meter. This is also the speed the
-// bench test ran at, where the same sensor answered.
-#define DPS310_I2C_HZ       100000
 #endif
 
 #endif // CONFIG_H

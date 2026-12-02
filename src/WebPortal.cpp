@@ -451,9 +451,7 @@ void WebPortal::handleAltitude() {
         doc["enabled"] = Bridge.isAltitudeSending();
         doc["baro"] = Baro.isPresent();
         if (Baro.isPresent()) {
-            doc["altitudeM"] = serialized(String(Baro.sample().altitudeM, 1));
-            doc["pressureHpa"] = serialized(String(Baro.sample().pressureHpa, 2));
-            doc["rateHz"] = serialized(String(Baro.sampleRateHz(), 1));
+            doc["altitudeM"] = serialized(String(Telemetry.getCachedBaroAltitudeM()));
         }
         String out;
         serializeJson(doc, out);

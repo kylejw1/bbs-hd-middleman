@@ -147,7 +147,7 @@ void setup() {
  * Only differences are used, and a ride stays well inside +/-320 m of where it
  * started.
  */
-static void feedAltitudeToController() {
+static void feedAltitudeToController(float altitudeM) {
     static constexpr uint32_t SEND_INTERVAL_MS = 200;
     static uint32_t lastSendMs = 0;
     static float    baselineM = 0.0f;
@@ -155,11 +155,8 @@ static void feedAltitudeToController() {
 
     if (!Bridge.isAltitudeSending() || !Baro.isPresent()) return;
 
-    const Dps310::Sample& s = Baro.sample();
-    if (s.pressureHpa <= 0.0f) return;   // no valid reading yet
-
     if (!haveBaseline) {
-        baselineM = s.altitudeM;
+        baselineM = altitudeM;
         haveBaseline = true;
         Serial.printf("[BARO] altitude baseline %.1f m\n", (double)baselineM);
     }
@@ -167,21 +164,22 @@ static void feedAltitudeToController() {
     const uint32_t now = millis();
     if (now - lastSendMs < SEND_INTERVAL_MS) return;
 
-    const int32_t cm = (int32_t)lroundf((s.altitudeM - baselineM) * 100.0f);
+    const int32_t cm = (int32_t)lroundf((altitudeM - baselineM) * 100.0f);
     if (Bridge.sendAltitude(cm, now)) {
         lastSendMs = now;
     }
-    // If it was refused (bus busy, display mid-frame, config transaction) it is
-    // simply retried on the next pass -- better a sample slightly late than two
-    // frames colliding.
 }
 
 void loop() {
     // 1. Process dual serial bridge (transparent pass-through & keep-alive synthesizer)
     Bridge.process();
-    Baro.process();
-
-    feedAltitudeToController();
+    // TODO: Nested loop could be prettier
+    if (Baro.isPresent()) {
+        float altitude;
+        if (Baro.process(altitude)) {
+            feedAltitudeToController(altitude);
+        }
+    }
 
     // 2. Process web server and DNS captive portal
     Portal.process();

@@ -22,11 +22,7 @@ TelemetryTracker::TelemetryTracker()
     , _motorTempC(25)
     , _wheelSizeInch(27.5f)
     , _lastGoodSpeedKph(0.0f)
-    , _baroPressureHpa(0.0f)
-    , _baroTempC(0.0f)
     , _baroAltitudeM(0.0f)
-    , _slopePercent(0.0f)
-    , _slopeMultiplier(1.0f)
     , _bikeSlopePermille(0)
     , _lastBikeSlopeMs(0)
     , _lastBaroMs(0)
@@ -153,32 +149,15 @@ int16_t TelemetryTracker::getBikeSlopePermille() const {
     return _bikeSlopePermille;
 }
 
-void TelemetryTracker::updateBaro(float pressureHpa, float temperatureC, float altitudeM) {
+void TelemetryTracker::updateBaro(float altitudeM) {
     if (xSemaphoreTake(_mutex, pdMS_TO_TICKS(10)) == pdTRUE) {
-        _baroPressureHpa = pressureHpa;
-        _baroTempC = temperatureC;
         _baroAltitudeM = altitudeM;
         _lastBaroMs = millis();
         xSemaphoreGive(_mutex);
     }
 }
 
-void TelemetryTracker::updateSlopePercent(float percent) {
-    if (xSemaphoreTake(_mutex, pdMS_TO_TICKS(10)) == pdTRUE) {
-        _slopePercent = percent;
-        // 1 + slope% x 5, with slope as a percentage: 5 % grade -> 1.25x,
-        // 10 % -> 1.5x. Clamped so a bad reading cannot demand 16x or a negative
-        // multiplier. Computed here so every client agrees on the number.
-        _slopeMultiplier = constrain(1.0f + percent * 0.05f, 0.5f, 3.0f);
-        xSemaphoreGive(_mutex);
-    }
-}
-
-float TelemetryTracker::getCachedPressureHpa() const { return _baroPressureHpa; }
-float TelemetryTracker::getCachedBaroTempC() const { return _baroTempC; }
 float TelemetryTracker::getCachedBaroAltitudeM() const { return _baroAltitudeM; }
-float TelemetryTracker::getCachedSlopePercent() const { return _slopePercent; }
-float TelemetryTracker::getCachedSlopeMultiplier() const { return _slopeMultiplier; }
 bool  TelemetryTracker::hasBaro() const { return _lastBaroMs != 0 && (millis() - _lastBaroMs < 3000); }
 
 void TelemetryTracker::updateAssistLevel(uint8_t level) {
@@ -328,10 +307,6 @@ uint16_t TelemetryTracker::getCachedSpeedRpm() const {
     return _speedRpm;
 }
 
-float TelemetryTracker::getCachedSpeedKph() const {
-    return _speedKph;
-}
-
 float TelemetryTracker::getCachedCurrentAmps() const {
     return _motorCurrentAmps;
 }
@@ -395,22 +370,16 @@ void TelemetryTracker::buildTelemetryJson(JsonDocument& doc) {
         // True while speed/voltage/battery are actually being measured -- by a
         // display, or by this bridge polling for them. The app uses it to decide
         // whether a number is a reading or just an untouched zero.
-        // On-bike barometer: pressure, temperature, and the grade the middleman
-        // derives from it and the wheel speed. Absent (0 / false) when no DPS310
-        // answered, so a client can tell "no sensor" from "sea level".
+        // On-bike barometer: pressure, temperature and altitude. Absent
+        // (0 / false) when no DPS310 answered, so a client can tell "no sensor"
+        // from "sea level". The grade is not computed here; bbs-fw owns it.
         const bool baroOk = (_lastBaroMs != 0 && (millis() - _lastBaroMs < 3000));
         doc["hasBaro"] = baroOk;
-        doc["baroPressureHpa"] = serialized(String(baroOk ? _baroPressureHpa : 0.0f, 2));
-        doc["baroTempC"] = serialized(String(baroOk ? _baroTempC : 0.0f, 1));
         doc["baroAltitudeM"] = serialized(String(baroOk ? _baroAltitudeM : 0.0f, 1));
-        doc["slopePercent"] = serialized(String(baroOk ? _slopePercent : 0.0f, 2));
-        // The multiplier the slope implies, 1 + slope% x 5. Published, not acted
-        // on: this build never changes the assist level.
-        doc["slopeMultiplier"] = serialized(String(baroOk ? _slopeMultiplier : 1.0f, 3));
 
-        // The controller's own grade, once a second. Separate from the local one
-        // above: this is what bbs-fw computed from the altitude samples it was
-        // fed, and it is the only number that reflects the controller's view.
+        // The controller's grade, once a second. This is what bbs-fw computed
+        // from the altitude samples it was fed, and the only grade this build
+        // publishes.
         const bool bikeSlopeOk = _lastBikeSlopeMs != 0 && (millis() - _lastBikeSlopeMs < 4000);
         doc["hasBikeSlope"] = bikeSlopeOk;
         doc["bikeSlopePermille"] = bikeSlopeOk ? _bikeSlopePermille : 0;
