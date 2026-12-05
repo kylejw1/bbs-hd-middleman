@@ -2,11 +2,12 @@
 
 #include <Dps3xx.h>
 #include <Wire.h>
-#include <math.h>
 
 #include "Config.h"
 #include "DebugLog.h"
 #include "Telemetry.h"
+
+#define BARO_LOG(...) do { if (Debug.isEnabled()) Serial.printf(__VA_ARGS__); } while (0)
 
 Dps310 Baro;
 
@@ -52,21 +53,35 @@ bool Dps310::process(float &altitudeM) {
 
     const int16_t readErr = sensor.getContResults(temperatures, temperatureCount,
                                                   pressures, pressureCount);
+
+    if (temperatureCount || pressureCount) {
+        BARO_LOG("[BARO] fifo: %u temp, %u pres\n",
+                 (unsigned)temperatureCount, (unsigned)pressureCount);
+    }
+
     if (readErr != DPS__SUCCEEDED) {
         Debug.tracef("[BARO] read failed: %d", readErr);
-        return false;
-    }
-    if (pressureCount == 0) {
-        static uint32_t emptyReads = 0;
-        if (++emptyReads == 10) {
-            Serial.println("[BARO] no pressure samples");
-            Debug.trace("[BARO] no pressure samples");
-        }
+        BARO_LOG("[BARO] read failed: %d\n", readErr);
         return false;
     }
 
+    if (temperatureCount > 0) {
+        BARO_LOG("[BARO] temp %.2f C\n", temperatures[temperatureCount - 1]);
+    }
+
+    static uint32_t emptyReads = 0;
+    if (pressureCount == 0) {
+        if (++emptyReads == 100) {
+            Serial.println("[BARO] no pressure samples for ~2 s");
+            Debug.trace("[BARO] no pressure samples for ~2 s");
+        }
+        return false;
+    }
+    emptyReads = 0;
+
     const float pressurePa = pressures[pressureCount - 1];
     if (pressurePa < 30000.0f || pressurePa > 120000.0f) {
+        BARO_LOG("[BARO] rejected %.1f Pa, outside 300-1200 hPa\n", pressurePa);
         return false;
     }
 
