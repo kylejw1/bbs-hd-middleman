@@ -10,6 +10,7 @@ public:
 
 private:
     bool     _present = false;
+    uint32_t _lastSampleMs = 0;
 };
 
 extern Dps310 Baro;
