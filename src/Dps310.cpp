@@ -40,7 +40,7 @@ bool Dps310::process(float &altitudeM) {
     }
 
     const uint32_t now = millis();
-    if (now - _lastSampleMs < 100) {
+    if (now - _lastSampleMs < 20) {
         return false;
     }
     _lastSampleMs = now;
